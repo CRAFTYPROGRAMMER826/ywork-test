@@ -1,32 +1,11 @@
-const projects = [
-  {
-    id: 1,
-    name: 'Marketing website',
-    description: 'Refresh the main site before the product launch.',
-    status: 'In Progress',
-    date: '28 Nov 2026',
-    accent: 'violet',
-    initials: 'MW',
-  },
-  {
-    id: 2,
-    name: 'Mobile app research',
-    description: 'Interview users and document the first release scope.',
-    status: 'Planning',
-    date: '26 Nov 2026',
-    accent: 'orange',
-    initials: 'MR',
-  },
-  {
-    id: 3,
-    name: 'Client portal',
-    description: 'Build the dashboard for client reports and billing.',
-    status: 'Completed',
-    date: '19 Nov 2026',
-    accent: 'green',
-    initials: 'CP',
-  },
-]
+import { useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import {
+  PROJECT_STATUSES,
+  projectAdded,
+  projectDeleted,
+  projectUpdated,
+} from './store/projectsSlice.js'
 
 const activities = [
   { project: 'Marketing website', action: 'moved to In Progress', time: 'Just now', tone: 'violet' },
@@ -34,17 +13,59 @@ const activities = [
   { project: 'Mobile app research', action: 'was created', time: '2 hours ago', tone: 'orange' },
 ]
 
+const statusTone = {
+  Planning: 'orange',
+  'In Progress': 'violet',
+  Completed: 'green',
+}
+
+function getInitials(name) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase()
+}
+
+function formatDate(date) {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(date))
+}
+
+function getTodayLabel() {
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date())
+}
+
+function getGreeting() {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
 function Icon({ name, size = 18 }) {
   const paths = {
     grid: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
-    folder: <><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></>,
-    activity: <><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></>,
+    folder: <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>,
+    activity: <path d="M3 12h4l2.5-7 5 14 2.5-7h4"/>,
     settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></>,
-    plus: <><path d="M12 5v14M5 12h14"/></>,
+    plus: <path d="M12 5v14M5 12h14"/>,
     search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
-    chevron: <><path d="m9 18 6-6-6-6"/></>,
+    chevron: <path d="m9 18 6-6-6-6"/>,
     dots: <><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></>,
-    menu: <><path d="M4 7h16M4 12h16M4 17h16"/></>,
+    menu: <path d="M4 7h16M4 12h16M4 17h16"/>,
+    close: <path d="m6 6 12 12M18 6 6 18"/>,
+    edit: <><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></>,
+    trash: <><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></>,
   }
 
   return (
@@ -54,7 +75,7 @@ function Icon({ name, size = 18 }) {
   )
 }
 
-function Sidebar() {
+function Sidebar({ projectCount }) {
   return (
     <aside className="sidebar">
       <a className="brand" href="#top" aria-label="ProjectDesk home">
@@ -64,7 +85,7 @@ function Sidebar() {
 
       <nav className="primary-nav" aria-label="Main navigation">
         <a className="nav-link active" href="#top"><Icon name="grid" /> Overview</a>
-        <a className="nav-link" href="#projects"><Icon name="folder" /> Projects <span className="nav-count">3</span></a>
+        <a className="nav-link" href="#projects"><Icon name="folder" /> Projects <span className="nav-count">{projectCount}</span></a>
         <a className="nav-link" href="#activity"><Icon name="activity" /> Activity</a>
       </nav>
 
@@ -93,20 +114,49 @@ function StatCard({ label, value, helper, tone, icon }) {
   )
 }
 
-function ProjectCard({ project }) {
+function ProjectCard({ project, onEdit, onDelete }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const tone = statusTone[project.status] ?? 'violet'
+
+  function handleEdit() {
+    setMenuOpen(false)
+    onEdit(project)
+  }
+
+  function handleDelete() {
+    setMenuOpen(false)
+    onDelete(project)
+  }
+
   return (
     <article className="project-card">
       <div className="project-card-top">
-        <span className={`project-logo ${project.accent}`}>{project.initials}</span>
-        <button className="icon-button" type="button" aria-label={`More options for ${project.name}`}><Icon name="dots" /></button>
+        <span className={`project-logo ${tone}`}>{getInitials(project.name)}</span>
+        <div className="project-actions">
+          <button
+            className="icon-button"
+            type="button"
+            aria-label={`Actions for ${project.name}`}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <Icon name="dots" />
+          </button>
+          {menuOpen && (
+            <div className="action-menu">
+              <button type="button" onClick={handleEdit}><Icon name="edit" size={15} /> Edit project</button>
+              <button className="danger-action" type="button" onClick={handleDelete}><Icon name="trash" size={15} /> Delete project</button>
+            </div>
+          )}
+        </div>
       </div>
       <div className="project-copy">
         <h3>{project.name}</h3>
-        <p>{project.description}</p>
+        <p>{project.description || 'No description added.'}</p>
       </div>
       <div className="project-meta">
-        <span className={`status ${project.accent}`}><i />{project.status}</span>
-        <time dateTime="2026-11-28">{project.date}</time>
+        <span className={`status ${tone}`}><i />{project.status}</span>
+        <time dateTime={project.createdAt}>{formatDate(project.createdAt)}</time>
       </div>
     </article>
   )
@@ -132,10 +182,153 @@ function ActivityPanel() {
   )
 }
 
+function validateProject(values) {
+  const errors = {}
+  const name = values.name.trim()
+
+  if (!name) errors.name = 'Project name is required.'
+  else if (name.length < 3) errors.name = 'Use at least 3 characters.'
+  else if (name.length > 60) errors.name = 'Keep the name under 60 characters.'
+
+  if (values.description.trim().length > 160) {
+    errors.description = 'Keep the description under 160 characters.'
+  }
+
+  if (!PROJECT_STATUSES.includes(values.status)) {
+    errors.status = 'Choose a valid project status.'
+  }
+
+  return errors
+}
+
+function ProjectModal({ project, onClose, onSave }) {
+  const [values, setValues] = useState({
+    name: project?.name ?? '',
+    description: project?.description ?? '',
+    status: project?.status ?? 'Planning',
+  })
+  const [errors, setErrors] = useState({})
+  const isEditing = Boolean(project)
+
+  function updateField(event) {
+    const { name, value } = event.target
+    setValues((current) => ({ ...current, [name]: value }))
+    if (errors[name]) setErrors((current) => ({ ...current, [name]: undefined }))
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    const validationErrors = validateProject(values)
+
+    if (Object.keys(validationErrors).length) {
+      setErrors(validationErrors)
+      return
+    }
+
+    onSave(values)
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+        <div className="modal-header">
+          <div>
+            <span className="eyebrow">{isEditing ? 'Update details' : 'Start something new'}</span>
+            <h2 id="project-modal-title">{isEditing ? 'Edit project' : 'Create project'}</h2>
+          </div>
+          <button className="icon-button" type="button" aria-label="Close project form" onClick={onClose}><Icon name="close" /></button>
+        </div>
+
+        <form className="project-form" onSubmit={handleSubmit} noValidate>
+          <label className="form-field">
+            <span>Project name <b aria-hidden="true">*</b></span>
+            <input
+              autoFocus
+              name="name"
+              value={values.name}
+              onChange={updateField}
+              maxLength="60"
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={errors.name ? 'name-error' : undefined}
+              placeholder="For example, Customer dashboard"
+            />
+            {errors.name && <small className="field-error" id="name-error">{errors.name}</small>}
+          </label>
+
+          <label className="form-field">
+            <span>Description <em>{values.description.length}/160</em></span>
+            <textarea
+              name="description"
+              value={values.description}
+              onChange={updateField}
+              maxLength="160"
+              rows="4"
+              aria-invalid={Boolean(errors.description)}
+              aria-describedby={errors.description ? 'description-error' : undefined}
+              placeholder="What is this project about?"
+            />
+            {errors.description && <small className="field-error" id="description-error">{errors.description}</small>}
+          </label>
+
+          <label className="form-field">
+            <span>Status</span>
+            <select name="status" value={values.status} onChange={updateField} aria-invalid={Boolean(errors.status)}>
+              {PROJECT_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
+            </select>
+            {errors.status && <small className="field-error">{errors.status}</small>}
+          </label>
+
+          <div className="modal-actions">
+            <button className="secondary-button" type="button" onClick={onClose}>Cancel</button>
+            <button className="primary-button" type="submit">{isEditing ? 'Save changes' : 'Create project'}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function DeleteDialog({ project, onCancel, onConfirm }) {
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onCancel()}>
+      <section className="modal-card delete-card" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-description">
+        <span className="delete-icon"><Icon name="trash" size={20} /></span>
+        <h2 id="delete-title">Delete this project?</h2>
+        <p id="delete-description"><strong>{project.name}</strong> will be removed from your workspace. This action cannot be undone.</p>
+        <div className="modal-actions">
+          <button className="secondary-button" type="button" onClick={onCancel}>Keep project</button>
+          <button className="danger-button" type="button" onClick={onConfirm}>Delete project</button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 export default function App() {
+  const projects = useSelector((state) => state.projects.items)
+  const dispatch = useDispatch()
+  const [modal, setModal] = useState(null)
+  const [projectToDelete, setProjectToDelete] = useState(null)
+  const inProgressCount = projects.filter((project) => project.status === 'In Progress').length
+  const completedCount = projects.filter((project) => project.status === 'Completed').length
+
+  function saveProject(values) {
+    if (modal?.type === 'edit') {
+      dispatch(projectUpdated({ id: modal.project.id, ...values }))
+    } else {
+      dispatch(projectAdded(values))
+    }
+    setModal(null)
+  }
+
+  function confirmDelete() {
+    dispatch(projectDeleted(projectToDelete.id))
+    setProjectToDelete(null)
+  }
+
   return (
     <div className="app-shell" id="top">
-      <Sidebar />
+      <Sidebar projectCount={projects.length} />
       <main className="main-content">
         <header className="mobile-header">
           <a className="brand" href="#top"><span className="brand-mark"><span /></span><span>ProjectDesk</span></a>
@@ -143,14 +336,14 @@ export default function App() {
         </header>
 
         <section className="page-header">
-          <div><span className="eyebrow">Wednesday, 2 December</span><h1>Good evening, Om</h1><p>Here’s what is happening with your projects today.</p></div>
-          <button className="primary-button" type="button"><Icon name="plus" size={17} /> New project</button>
+          <div><span className="eyebrow">{getTodayLabel()}</span><h1>{getGreeting()}, Om</h1><p>Here’s what is happening with your projects today.</p></div>
+          <button className="primary-button" type="button" onClick={() => setModal({ type: 'create' })}><Icon name="plus" size={17} /> New project</button>
         </section>
 
         <section className="stats-grid" aria-label="Project summary">
-          <StatCard label="Total projects" value="3" helper="in this workspace" tone="violet" icon="folder" />
-          <StatCard label="In progress" value="1" helper="currently active" tone="blue" icon="activity" />
-          <StatCard label="Completed" value="1" helper="project delivered" tone="green" icon="grid" />
+          <StatCard label="Total projects" value={projects.length} helper="in this workspace" tone="violet" icon="folder" />
+          <StatCard label="In progress" value={inProgressCount} helper="currently active" tone="blue" icon="activity" />
+          <StatCard label="Completed" value={completedCount} helper="projects delivered" tone="green" icon="grid" />
         </section>
 
         <div className="content-grid">
@@ -163,12 +356,35 @@ export default function App() {
               </div>
             </div>
             <div className="project-grid">
-              {projects.map((project) => <ProjectCard key={project.id} project={project} />)}
+              {projects.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  onEdit={(selectedProject) => setModal({ type: 'edit', project: selectedProject })}
+                  onDelete={setProjectToDelete}
+                />
+              ))}
             </div>
           </section>
           <ActivityPanel />
         </div>
       </main>
+
+      {modal && (
+        <ProjectModal
+          key={modal.project?.id ?? 'new-project'}
+          project={modal.project}
+          onClose={() => setModal(null)}
+          onSave={saveProject}
+        />
+      )}
+      {projectToDelete && (
+        <DeleteDialog
+          project={projectToDelete}
+          onCancel={() => setProjectToDelete(null)}
+          onConfirm={confirmDelete}
+        />
+      )}
     </div>
   )
 }
