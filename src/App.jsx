@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   PROJECT_STATUSES,
@@ -304,26 +304,70 @@ function DeleteDialog({ project, onCancel, onConfirm }) {
   )
 }
 
+function EmptyProjects({ hasProjects, onClear, onCreate }) {
+  return (
+    <div className="empty-state">
+      <span className="empty-icon"><Icon name={hasProjects ? 'search' : 'folder'} size={23} /></span>
+      <h3>{hasProjects ? 'No matching projects' : 'No projects yet'}</h3>
+      <p>
+        {hasProjects
+          ? 'Try another search or clear the active filters.'
+          : 'Create your first project to start organising the work.'}
+      </p>
+      <button className={hasProjects ? 'secondary-button' : 'primary-button'} type="button" onClick={hasProjects ? onClear : onCreate}>
+        {hasProjects ? 'Clear filters' : <><Icon name="plus" size={16} /> Create project</>}
+      </button>
+    </div>
+  )
+}
+
 export default function App() {
   const projects = useSelector((state) => state.projects.items)
   const dispatch = useDispatch()
   const [modal, setModal] = useState(null)
   const [projectToDelete, setProjectToDelete] = useState(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [toast, setToast] = useState(null)
   const inProgressCount = projects.filter((project) => project.status === 'In Progress').length
   const completedCount = projects.filter((project) => project.status === 'Completed').length
+  const normalizedSearch = searchQuery.trim().toLowerCase()
+  const visibleProjects = projects.filter((project) => {
+    const matchesSearch = !normalizedSearch
+      || project.name.toLowerCase().includes(normalizedSearch)
+      || project.description.toLowerCase().includes(normalizedSearch)
+    const matchesStatus = statusFilter === 'all' || project.status === statusFilter
+    return matchesSearch && matchesStatus
+  })
+  const hasActiveFilters = Boolean(normalizedSearch) || statusFilter !== 'all'
+
+  useEffect(() => {
+    if (!toast) return undefined
+    const timer = window.setTimeout(() => setToast(null), 3200)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  function clearFilters() {
+    setSearchQuery('')
+    setStatusFilter('all')
+  }
 
   function saveProject(values) {
     if (modal?.type === 'edit') {
       dispatch(projectUpdated({ id: modal.project.id, ...values }))
+      setToast({ message: `${values.name.trim()} was updated.`, tone: 'success' })
     } else {
       dispatch(projectAdded(values))
+      setToast({ message: `${values.name.trim()} was created.`, tone: 'success' })
     }
     setModal(null)
   }
 
   function confirmDelete() {
+    const projectName = projectToDelete.name
     dispatch(projectDeleted(projectToDelete.id))
     setProjectToDelete(null)
+    setToast({ message: `${projectName} was deleted.`, tone: 'neutral' })
   }
 
   return (
@@ -349,22 +393,57 @@ export default function App() {
         <div className="content-grid">
           <section className="projects-section" id="projects" aria-labelledby="projects-title">
             <div className="section-heading">
-              <div><span className="eyebrow">Your work</span><h2 id="projects-title">Projects</h2></div>
+              <div>
+                <span className="eyebrow">Your work</span>
+                <div className="title-row">
+                  <h2 id="projects-title">Projects</h2>
+                  <span className="result-count" aria-live="polite">{visibleProjects.length} of {projects.length}</span>
+                </div>
+              </div>
               <div className="project-tools">
-                <label className="search-field"><Icon name="search" size={17} /><span className="sr-only">Search projects</span><input type="search" placeholder="Search projects" /></label>
-                <select aria-label="Filter projects by status" defaultValue="all"><option value="all">All status</option></select>
+                <label className="search-field">
+                  <Icon name="search" size={17} />
+                  <span className="sr-only">Search projects</span>
+                  <input
+                    type="search"
+                    placeholder="Search projects"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                  />
+                  {searchQuery && (
+                    <button type="button" aria-label="Clear project search" onClick={() => setSearchQuery('')}><Icon name="close" size={14} /></button>
+                  )}
+                </label>
+                <select aria-label="Filter projects by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                  <option value="all">All status</option>
+                  {PROJECT_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
+                </select>
               </div>
             </div>
-            <div className="project-grid">
-              {projects.map((project) => (
-                <ProjectCard
-                  key={project.id}
-                  project={project}
-                  onEdit={(selectedProject) => setModal({ type: 'edit', project: selectedProject })}
-                  onDelete={setProjectToDelete}
-                />
-              ))}
-            </div>
+            {hasActiveFilters && visibleProjects.length > 0 && (
+              <div className="filter-summary">
+                <span>Showing {visibleProjects.length} matching {visibleProjects.length === 1 ? 'project' : 'projects'}</span>
+                <button type="button" onClick={clearFilters}>Clear filters</button>
+              </div>
+            )}
+            {visibleProjects.length > 0 ? (
+              <div className="project-grid">
+                {visibleProjects.map((project) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    onEdit={(selectedProject) => setModal({ type: 'edit', project: selectedProject })}
+                    onDelete={setProjectToDelete}
+                  />
+                ))}
+              </div>
+            ) : (
+              <EmptyProjects
+                hasProjects={projects.length > 0}
+                onClear={clearFilters}
+                onCreate={() => setModal({ type: 'create' })}
+              />
+            )}
           </section>
           <ActivityPanel />
         </div>
@@ -384,6 +463,13 @@ export default function App() {
           onCancel={() => setProjectToDelete(null)}
           onConfirm={confirmDelete}
         />
+      )}
+      {toast && (
+        <div className={`toast ${toast.tone}`} role="status" aria-live="polite">
+          <span className="toast-mark">✓</span>
+          <span>{toast.message}</span>
+          <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}><Icon name="close" size={15} /></button>
+        </div>
       )}
     </div>
   )
