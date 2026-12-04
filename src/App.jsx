@@ -6,12 +6,8 @@ import {
   projectDeleted,
   projectUpdated,
 } from './store/projectsSlice.js'
-
-const activities = [
-  { project: 'Marketing website', action: 'moved to In Progress', time: 'Just now', tone: 'violet' },
-  { project: 'Client portal', action: 'marked as Completed', time: '12 min ago', tone: 'green' },
-  { project: 'Mobile app research', action: 'was created', time: '2 hours ago', tone: 'orange' },
-]
+import { useProjectSocket } from './hooks/useProjectSocket.js'
+import { activityAdded } from './store/realtimeSlice.js'
 
 const statusTone = {
   Planning: 'orange',
@@ -52,6 +48,32 @@ function getGreeting() {
   return 'Good evening'
 }
 
+function formatActivityTime(date) {
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 1000))
+  if (elapsedSeconds < 60) return 'Just now'
+  const elapsedMinutes = Math.floor(elapsedSeconds / 60)
+  if (elapsedMinutes < 60) return `${elapsedMinutes} min ago`
+  const elapsedHours = Math.floor(elapsedMinutes / 60)
+  return `${elapsedHours} hr ago`
+}
+
+function useDialog(onClose) {
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') onClose()
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [onClose])
+}
+
 function Icon({ name, size = 18 }) {
   const paths = {
     grid: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
@@ -75,18 +97,19 @@ function Icon({ name, size = 18 }) {
   )
 }
 
-function Sidebar({ projectCount }) {
+function Sidebar({ isOpen, onClose, projectCount }) {
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar ${isOpen ? 'mobile-open' : ''}`} aria-label="Workspace navigation">
       <a className="brand" href="#top" aria-label="ProjectDesk home">
         <span className="brand-mark"><span /></span>
         <span>ProjectDesk</span>
       </a>
+      <button className="icon-button sidebar-close" type="button" aria-label="Close navigation" onClick={onClose}><Icon name="close" /></button>
 
       <nav className="primary-nav" aria-label="Main navigation">
-        <a className="nav-link active" href="#top"><Icon name="grid" /> Overview</a>
-        <a className="nav-link" href="#projects"><Icon name="folder" /> Projects <span className="nav-count">{projectCount}</span></a>
-        <a className="nav-link" href="#activity"><Icon name="activity" /> Activity</a>
+        <a className="nav-link active" href="#top" onClick={onClose}><Icon name="grid" /> Overview</a>
+        <a className="nav-link" href="#projects" onClick={onClose}><Icon name="folder" /> Projects <span className="nav-count">{projectCount}</span></a>
+        <a className="nav-link" href="#activity" onClick={onClose}><Icon name="activity" /> Activity</a>
       </nav>
 
       <div className="sidebar-footer">
@@ -162,22 +185,35 @@ function ProjectCard({ project, onEdit, onDelete }) {
   )
 }
 
-function ActivityPanel() {
+function ActivityPanel({ activities, connectionStatus }) {
+  const connectionLabels = {
+    connected: 'Connected',
+    connecting: 'Connecting',
+    reconnecting: 'Reconnecting',
+    disconnected: 'Offline',
+  }
+
   return (
     <section className="activity-panel" id="activity" aria-labelledby="activity-title">
       <div className="section-heading compact">
-        <div><span className="eyebrow">Live workspace</span><h2 id="activity-title">Recent activity</h2></div>
-        <span className="connection"><i /> Live</span>
+        <div><span className="eyebrow">Real-time updates</span><h2 id="activity-title">Recent activity</h2></div>
+        <span className={`connection ${connectionStatus}`} role="status"><i /> {connectionLabels[connectionStatus]}</span>
       </div>
-      <ol className="activity-list">
-        {activities.map((item) => (
-          <li key={`${item.project}-${item.time}`}>
-            <span className={`activity-dot ${item.tone}`} />
-            <p><strong>{item.project}</strong> {item.action}<time>{item.time}</time></p>
-          </li>
-        ))}
-      </ol>
-      <button className="text-button" type="button">View all activity <Icon name="chevron" size={15} /></button>
+      {activities.length ? (
+        <ol className="activity-list">
+          {activities.slice(0, 5).map((item) => (
+            <li key={item.id}>
+              <span className={`activity-dot ${item.tone}`} />
+              <p><strong>{item.project}</strong> {item.action}<time dateTime={item.occurredAt}>{formatActivityTime(item.occurredAt)}</time></p>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="activity-empty">
+          <Icon name="activity" size={19} />
+          <p>Project changes will appear here.</p>
+        </div>
+      )}
     </section>
   )
 }
@@ -209,6 +245,7 @@ function ProjectModal({ project, onClose, onSave }) {
   })
   const [errors, setErrors] = useState({})
   const isEditing = Boolean(project)
+  useDialog(onClose)
 
   function updateField(event) {
     const { name, value } = event.target
@@ -289,6 +326,8 @@ function ProjectModal({ project, onClose, onSave }) {
 }
 
 function DeleteDialog({ project, onCancel, onConfirm }) {
+  useDialog(onCancel)
+
   return (
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onCancel()}>
       <section className="modal-card delete-card" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-description">
@@ -323,12 +362,14 @@ function EmptyProjects({ hasProjects, onClear, onCreate }) {
 
 export default function App() {
   const projects = useSelector((state) => state.projects.items)
+  const { activities, connectionStatus } = useSelector((state) => state.realtime)
   const dispatch = useDispatch()
   const [modal, setModal] = useState(null)
   const [projectToDelete, setProjectToDelete] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [toast, setToast] = useState(null)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const inProgressCount = projects.filter((project) => project.status === 'In Progress').length
   const completedCount = projects.filter((project) => project.status === 'Completed').length
   const normalizedSearch = searchQuery.trim().toLowerCase()
@@ -340,6 +381,7 @@ export default function App() {
     return matchesSearch && matchesStatus
   })
   const hasActiveFilters = Boolean(normalizedSearch) || statusFilter !== 'all'
+  useProjectSocket(projects)
 
   useEffect(() => {
     if (!toast) return undefined
@@ -355,9 +397,11 @@ export default function App() {
   function saveProject(values) {
     if (modal?.type === 'edit') {
       dispatch(projectUpdated({ id: modal.project.id, ...values }))
+      dispatch(activityAdded({ project: values.name.trim(), action: 'was updated', tone: statusTone[values.status] ?? 'violet' }))
       setToast({ message: `${values.name.trim()} was updated.`, tone: 'success' })
     } else {
       dispatch(projectAdded(values))
+      dispatch(activityAdded({ project: values.name.trim(), action: 'was created', tone: statusTone[values.status] ?? 'violet' }))
       setToast({ message: `${values.name.trim()} was created.`, tone: 'success' })
     }
     setModal(null)
@@ -366,17 +410,19 @@ export default function App() {
   function confirmDelete() {
     const projectName = projectToDelete.name
     dispatch(projectDeleted(projectToDelete.id))
+    dispatch(activityAdded({ project: projectName, action: 'was deleted', tone: 'orange' }))
     setProjectToDelete(null)
     setToast({ message: `${projectName} was deleted.`, tone: 'neutral' })
   }
 
   return (
     <div className="app-shell" id="top">
-      <Sidebar projectCount={projects.length} />
+      <Sidebar isOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} projectCount={projects.length} />
+      {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <main className="main-content">
         <header className="mobile-header">
           <a className="brand" href="#top"><span className="brand-mark"><span /></span><span>ProjectDesk</span></a>
-          <button className="icon-button menu-button" type="button" aria-label="Open navigation"><Icon name="menu" /></button>
+          <button className="icon-button menu-button" type="button" aria-label="Open navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><Icon name="menu" /></button>
         </header>
 
         <section className="page-header">
@@ -445,7 +491,7 @@ export default function App() {
               />
             )}
           </section>
-          <ActivityPanel />
+          <ActivityPanel activities={activities} connectionStatus={connectionStatus} />
         </div>
       </main>
 

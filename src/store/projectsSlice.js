@@ -60,9 +60,15 @@ const projectsSlice = createSlice({
     projectDeleted(state, action) {
       state.items = state.items.filter((project) => project.id !== action.payload)
     },
+    projectStatusUpdated(state, action) {
+      const project = state.items.find((item) => item.id === action.payload.id)
+      if (project && PROJECT_STATUSES.includes(action.payload.status)) {
+        project.status = action.payload.status
+      }
+    },
   },
 })
 
-export const { projectAdded, projectUpdated, projectDeleted } = projectsSlice.actions
+export const { projectAdded, projectUpdated, projectDeleted, projectStatusUpdated } = projectsSlice.actions
 export default projectsSlice.reducer
 

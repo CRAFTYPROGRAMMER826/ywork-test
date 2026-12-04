@@ -35,6 +35,7 @@ a { color: inherit; text-decoration: none; }
   background: #fff;
   border-right: 1px solid var(--line);
 }
+.sidebar-close { display: none; position: absolute; top: 22px; right: 16px; }
 
 .brand { display: inline-flex; align-items: center; gap: 10px; padding: 0 10px; font-family: 'Manrope', sans-serif; font-weight: 700; letter-spacing: -.04em; }
 .brand-mark { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; background: var(--brand); transform: rotate(-5deg); box-shadow: 0 5px 14px rgba(109,91,208,.26); }
@@ -125,6 +126,11 @@ select:focus { border-color: #a99dea; box-shadow: 0 0 0 3px rgba(109,91,208,.1);
 .section-heading.compact { align-items: center; }
 .connection { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 99px; color: #277c62; background: #e7f6ef; font-size: .63rem; font-weight: 700; }
 .connection i { width: 6px; height: 6px; border-radius: 50%; background: #32a982; box-shadow: 0 0 0 3px rgba(50,169,130,.12); }
+.connection.connecting, .connection.reconnecting { color: #946126; background: #fff2df; }
+.connection.connecting i, .connection.reconnecting i { background: #d58b37; box-shadow: 0 0 0 3px rgba(213,139,55,.12); animation: connection-pulse 1.2s ease-in-out infinite; }
+.connection.disconnected { color: #9e454a; background: #fff0f0; }
+.connection.disconnected i { background: #c9575d; box-shadow: 0 0 0 3px rgba(201,87,93,.12); }
+@keyframes connection-pulse { 50% { opacity: .35; } }
 .activity-list { position: relative; display: grid; gap: 0; margin: 7px 0 0; padding: 0; list-style: none; }
 .activity-list::before { content: ''; position: absolute; left: 5px; top: 16px; bottom: 23px; width: 1px; background: var(--line); }
 .activity-list li { position: relative; display: grid; grid-template-columns: 11px 1fr; gap: 11px; padding: 11px 0; }
@@ -137,6 +143,8 @@ select:focus { border-color: #a99dea; box-shadow: 0 0 0 3px rgba(109,91,208,.1);
 .activity-list time { display: block; margin-top: 3px; color: #aaa7b0; font-size: .62rem; }
 .text-button { display: flex; align-items: center; gap: 4px; margin: 8px 0 0 auto; padding: 4px 0; border: 0; background: transparent; color: var(--brand); font-size: .68rem; font-weight: 600; }
 .text-button:hover { color: var(--brand-dark); }
+.activity-empty { min-height: 145px; display: grid; place-content: center; justify-items: center; gap: 9px; color: #aaa6b2; text-align: center; }
+.activity-empty p { font-size: .7rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(23,22,31,.48); backdrop-filter: blur(3px); }
@@ -199,6 +207,15 @@ select:focus { border-color: #a99dea; box-shadow: 0 0 0 3px rgba(109,91,208,.1);
 
 @media (max-width: 720px) {
   .sidebar { display: none; }
+  .sidebar.mobile-open { display: flex; width: min(280px, 86vw); padding: 28px 18px 20px; box-shadow: 18px 0 50px rgba(24,22,36,.18); }
+  .sidebar.mobile-open .brand { justify-content: flex-start; padding: 0 10px; }
+  .sidebar.mobile-open .brand > span:last-child { display: inline; font-size: 1rem; }
+  .sidebar.mobile-open .nav-link { justify-content: flex-start; gap: 12px; padding: 0 12px; font-size: .9rem; }
+  .sidebar.mobile-open .nav-count, .sidebar.mobile-open .profile-copy, .sidebar.mobile-open .profile-card > svg { display: initial; }
+  .sidebar.mobile-open .profile-copy { display: grid; }
+  .sidebar.mobile-open .profile-card { justify-content: flex-start; padding-inline: 8px; }
+  .sidebar.mobile-open .sidebar-close { display: grid; }
+  .mobile-nav-backdrop { position: fixed; inset: 0; z-index: 9; border: 0; background: rgba(24,22,33,.38); }
   .main-content { margin-left: 0; padding: 0 18px 40px; }
   .mobile-header { height: 68px; display: flex; align-items: center; justify-content: space-between; margin: 0 -18px 25px; padding: 0 18px; border-bottom: 1px solid var(--line); background: #fff; }
   .mobile-header .brand { justify-content: flex-start; }

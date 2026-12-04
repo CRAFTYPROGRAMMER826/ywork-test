@@ -1,5 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit'
 import projectsReducer, { starterProjects } from './projectsSlice.js'
+import realtimeReducer from './realtimeSlice.js'
 
 const STORAGE_KEY = 'projectdesk.projects'
 
@@ -20,6 +21,7 @@ function loadProjects() {
 export const store = configureStore({
   reducer: {
     projects: projectsReducer,
+    realtime: realtimeReducer,
   },
   preloadedState: {
     projects: {
